@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../contexts/AppContext';
 import type { MealEntry, FoodItem } from '../types';
-import { format, parseISO, subDays, startOfWeek, startOfMonth, eachDayOfInterval } from 'date-fns';
+import { format, parseISO, subDays, addDays, startOfWeek, startOfMonth, endOfMonth, eachDayOfInterval, getDay, getDate } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
   BarChart,
@@ -14,7 +14,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { getMealsByDateRange } from '../db';
+import { getMealsByDateRange, getWeightsByDateRange, getWaterByDate } from '../db';
 import {
   MealList,
   AddMealModal,
@@ -29,6 +29,22 @@ export function TodayScreen() {
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [editingFood, setEditingFood] = useState<{ meal: MealEntry; food: FoodItem } | null>(null);
   const [showWaterModal, setShowWaterModal] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [calendarData, setCalendarData] = useState<{
+    mealDates: Set<string>;
+    weightDates: Set<string>;
+    waterDates: Set<string>;
+  }>({ mealDates: new Set(), weightDates: new Set(), waterDates: new Set() });
+  const [selectedDaySummary, setSelectedDaySummary] = useState<{
+    date: string;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    mealsCount: number;
+    weight?: number;
+    water: number;
+  } | null>(null);
 
   const dateLabel = format(parseISO(selectedDate), "EEEE d 'de' MMMM", { locale: es });
   const isToday = selectedDate === new Date().toISOString().split('T')[0];
