@@ -19,7 +19,7 @@ Estado tras Fase 1 (commit 1b9ac7b). Stack respetado: React + Vite + TypeScript,
 | 2 | Guardado en diario con tipo, fecha, hora, miniatura | hecho | `src/screens/ScanScreen.tsx`, `src/db/index.ts` |
 | 2 | Entrada manual como alternativa | hecho | `ManualFoodEntry` en `src/components/MealComponents.tsx` |
 | 3 | Diario "Hoy": progreso kcal/macros, edición y borrado, navegación por días | hecho | `src/screens/TodayScreen.tsx` |
-| 3 | Historial semanal y mensual con gráfico | **falta** | No existe (solo gráficos de peso en `WeightScreen`) |
+| 3 | Historial semanal y mensual con gráfico | **hecho** | `src/screens/TodayScreen.tsx` (gráfico de barras con recharts) |
 | 4 | Peso e IMC: registro, categoría, gráficos peso/IMC, línea objetivo, MA 7d, progreso, sugerencia recalcular | hecho | `src/screens/WeightScreen.tsx` |
 | 5 | Ajustes: editar perfil, exportar/importar JSON, borrar datos, claro/oscuro automático | hecho | `src/screens/SettingsScreen.tsx` |
 | 6 | PWA: manifest, iconos | hecho | `public/manifest.webmanifest`, `public/icons/` |
@@ -35,7 +35,7 @@ Estado tras Fase 1 (commit 1b9ac7b). Stack respetado: React + Vite + TypeScript,
 ## Plan de trabajo (fases pendientes, un commit al terminar cada una)
 
 1. ✅ **Cálculos con tests** — COMPLETADO (commit 1b9ac7b)
-2. **Diario**: añadir historial semanal y mensual con gráfico en `TodayScreen`.
+2. ✅ **Diario con historial semanal/mensual + gráfico** — COMPLETADO (commit d61acc0)
 3. **Escaneo por foto**: conectar `withRetry` en `ScanScreen`, conectar edición de alimento escaneado, instalar `@vercel/node`, crear `.env.example`, añadir proxy `/api` en Vite.
 4. **Peso e IMC**: verificar que ya cubre todo (está hecho); ajustes mínimos si hiciera falta.
 5. **PWA y despliegue**: `sw.js` con caché de shell y offline, registro en `main.tsx`, `vercel.json`, README con pasos de despliegue (Vercel o Cloudflare Pages) y arranque local.

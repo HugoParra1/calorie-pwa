@@ -4,7 +4,13 @@ import { useState, useRef, useCallback } from 'react';
 import { useApp } from '../contexts/AppContext';
 import type { FoodItem, MealEntry } from '../types';
 import { MEAL_TYPE_ORDER, MEAL_TYPE_LABELS } from '../types';
-import { parseAIAnalysis, analysisToFoodItems, AI_ANALYSIS_PROMPT, AI_MODEL_OPTIONS } from '../lib/ai-analysis';
+import {
+  parseAIAnalysis,
+  analysisToFoodItems,
+  AI_ANALYSIS_PROMPT,
+  AI_MODEL_OPTIONS,
+  withRetry,
+} from '../lib/ai-analysis';
 import { compressImage, fileToBase64 } from '../utils/image';
 
 interface ScanResult {
@@ -26,6 +32,7 @@ export function ScanScreen() {
     time: new Date().toTimeString().slice(0, 5),
     notes: '',
   });
+  const [editingFood, setEditingFood] = useState<{ food: FoodItem; index: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = useCallback(async (file: File) => {
@@ -42,18 +49,29 @@ export function ScanScreen() {
     setError(null);
 
     try {
-      const response = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: base64, model: selectedModel, prompt: AI_ANALYSIS_PROMPT }),
-      });
+      const data = await withRetry(
+        async () => {
+          const response = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              image: base64,
+              model: selectedModel,
+              prompt: AI_ANALYSIS_PROMPT,
+            }),
+          });
 
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.error || `Error ${response.status}: ${response.statusText}`);
-      }
+          if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.error || `Error ${response.status}: ${response.statusText}`);
+          }
 
-      const data = await response.json();
+          return response.json();
+        },
+        2,
+        1000
+      );
+
       const analysis = parseAIAnalysis(data.text || data.response || JSON.stringify(data));
       const foods = analysisToFoodItems(analysis);
       const thumbnail = base64; // Use compressed image as thumbnail
@@ -100,9 +118,18 @@ export function ScanScreen() {
     setStep('camera');
   };
 
-  const handleEditFood = (food: FoodItem) => {
-    // Could open edit modal here
-    console.log('Edit food:', food);
+  const handleEditFood = (food: FoodItem, index: number) => {
+    setEditingFood({ food, index });
+  };
+
+  const handleSaveEditedFood = async (updates: Partial<FoodItem>) => {
+    if (!editingFood) return;
+    const { food, index } = editingFood;
+    const updated = { ...food, ...updates };
+    const newFoods = [...result!.foods];
+    newFoods[index] = updated;
+    setResult(prev => (prev ? { ...prev, foods: newFoods } : null));
+    setEditingFood(null);
   };
 
   return (
@@ -124,6 +151,13 @@ export function ScanScreen() {
             onRetake={handleRetake}
             onConfirm={() => setStep('confirm')}
             onEditFood={handleEditFood}
+          />
+        )}
+        {editingFood && result && (
+          <EditScanFoodModal
+            food={editingFood.food}
+            onClose={() => setEditingFood(null)}
+            onSave={handleSaveEditedFood}
           />
         )}
         {step === 'result' && !result && !isAnalyzing && error && (
@@ -194,7 +228,7 @@ function ResultView({
   onModelChange: (model: string) => void;
   onRetake: () => void;
   onConfirm: () => void;
-  onEditFood: (food: FoodItem) => void;
+  onEditFood: (food: FoodItem, index: number) => void;
 }) {
   const totalCalories = result.foods.reduce((s, f) => s + f.calories, 0);
   const totalProtein = result.foods.reduce((s, f) => s + f.protein, 0);
@@ -241,13 +275,13 @@ function ResultView({
 
         {!isAnalyzing && result.foods.length > 0 && (
           <div className="space-y-3">
-            {result.foods.map(food => (
+            {result.foods.map((food, index) => (
               <div
                 key={food.id}
                 className="card p-3 flex items-center justify-between gap-3"
                 style={{ backgroundColor: food.confidence !== undefined && food.confidence < 0.6 ? '#fef3c7' : undefined }}
               >
-                <div className="flex-1 min-w-0" onClick={() => onEditFood(food)}>
+                <div className="flex-1 min-w-0" onClick={() => onEditFood(food, index)}>
                   <p className="font-medium truncate">{food.name}</p>
                   <p className="text-sm text-gray-500 dark:text-gray-400">
                     {food.grams}g • {Math.round(food.calories)} kcal • P:{food.protein.toFixed(1)}g C:{food.carbs.toFixed(1)}g G:{food.fat.toFixed(1)}g
@@ -257,7 +291,7 @@ function ResultView({
                   )}
                 </div>
                 <button
-                  onClick={() => onEditFood(food)}
+                  onClick={() => onEditFood(food, index)}
                   className="btn-ghost p-2"
                   aria-label="Editar"
                 >
@@ -407,6 +441,138 @@ function ConfirmView({
       <div className="flex gap-3">
         <button onClick={onBack} className="btn-secondary flex-1">Atrás</button>
         <button onClick={onConfirm} className="btn-primary flex-1">Guardar en el diario</button>
+      </div>
+    </div>
+  );
+}
+
+/** Edit scanned food item in memory before saving */
+function EditScanFoodModal({
+  food,
+  onClose,
+  onSave,
+}: {
+  food: FoodItem;
+  onClose: () => void;
+  onSave: (updates: Partial<FoodItem>) => void;
+}) {
+  const [name, setName] = useState(food.name);
+  const [grams, setGrams] = useState(food.grams);
+  const [calories, setCalories] = useState(food.calories);
+  const [protein, setProtein] = useState(food.protein);
+  const [carbs, setCarbs] = useState(food.carbs);
+  const [fat, setFat] = useState(food.fat);
+
+  const handleGramsChange = (newGrams: number) => {
+    setGrams(newGrams);
+    const f = food.grams / newGrams;
+    setCalories(Math.round(food.calories / f * 10) / 10);
+    setProtein(Math.round(food.protein / f * 10) / 10);
+    setCarbs(Math.round(food.carbs / f * 10) / 10);
+    setFat(Math.round(food.fat / f * 10) / 10);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({ name, grams, calories, protein, carbs, fat });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative w-full bg-white dark:bg-gray-900 rounded-t-2xl p-6 safe-bottom animate-slide-up max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-xl font-semibold">Editar alimento</h2>
+          <button onClick={onClose} className="btn-ghost p-2">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <label htmlFor="scanFoodName" className="label">Nombre</label>
+            <input
+              id="scanFoodName"
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              className="input"
+              maxLength={100}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label htmlFor="scanGrams" className="label">Gramos</label>
+              <input
+                id="scanGrams"
+                type="number"
+                min="1"
+                max="5000"
+                step="1"
+                value={grams}
+                onChange={e => handleGramsChange(Number(e.target.value))}
+                className="input"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="label">Calorías (kcal)</label>
+              <input
+                type="number"
+                min="0"
+                max="10000"
+                step="1"
+                value={calories}
+                onChange={e => setCalories(Number(e.target.value))}
+                className="input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-2">
+              <label className="label">Proteína (g)</label>
+              <input
+                type="number"
+                min="0"
+                max="1000"
+                step="0.1"
+                value={protein}
+                onChange={e => setProtein(Number(e.target.value))}
+                className="input"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="label">Carbos (g)</label>
+              <input
+                type="number"
+                min="0"
+                max="1000"
+                step="0.1"
+                value={carbs}
+                onChange={e => setCarbs(Number(e.target.value))}
+                className="input"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="label">Grasa (g)</label>
+              <input
+                type="number"
+                min="0"
+                max="1000"
+                step="0.1"
+                value={fat}
+                onChange={e => setFat(Number(e.target.value))}
+                className="input"
+              />
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <button type="button" onClick={onClose} className="btn-ghost flex-1">Cancelar</button>
+            <button type="submit" className="btn-primary flex-1">Guardar</button>
+          </div>
+        </form>
       </div>
     </div>
   );
