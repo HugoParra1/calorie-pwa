@@ -1,6 +1,6 @@
 # PROGRESS — Calorie PWA
 
-Estado del diagnóstico (PASO 0). Stack respetado: React + Vite + TypeScript, Tailwind, Dexie (IndexedDB), zod, recharts, date-fns. No hay repositorio git aún.
+Estado tras Fase 1 (commit 1b9ac7b). Stack respetado: React + Vite + TypeScript, Tailwind, Dexie (IndexedDB), zod, recharts, date-fns. Repositorio git inicializado y commitado.
 
 ## Tabla de requisitos vs. estado
 
@@ -26,15 +26,15 @@ Estado del diagnóstico (PASO 0). Stack respetado: React + Vite + TypeScript, Ta
 | 6 | PWA: service worker, registro, offline (salvo escaneo) | **falta** | No hay `sw.js` ni registro en `main.tsx` |
 | 6 | Safe areas iPhone | parcial | `src/index.css` (clases `safe-*`), pantalla usa `safe-all` |
 | 6 | Aviso estimaciones orientativas (no sustituto médico) | hecho | Onboarding, Scan, About |
-| — | Tests Vitest: BMR, TDEE, objetivo, IMC, límites, parseo IA bueno/mal formado | **roto** | `tests/calculations.test.ts` (5 fallos por fechas hardcodeadas de 2025-06-15) |
-| — | `npm run build` | **roto** | ~30 errores TS en varios archivos |
-| — | `npm run lint` | **roto** | 1 error + varias advertencias |
-| — | `npm test` | **roto** | 5 tests fallan |
+| — | Tests Vitest: BMR, TDEE, objetivo, IMC, límites, parseo IA bueno/mal formado | **hecho** | `tests/calculations.test.ts`, `tests/ai-analysis.test.ts` (50/50 pasan) |
+| — | `npm run build` | **hecho** | sin errores TS |
+| — | `npm run lint` | **hecho** | solo warnings, sin errores |
+| — | `npm test` | **hecho** | 50/50 tests pasan |
 | — | Infra: `.env.example`, variable `OPENROUTER_API_KEY`, despliegue serverless | **falta** | No existe `.env.example`; `@vercel/node` no instalado; sin `vercel.json`; sin proxy `/api` en Vite dev |
 
-## Plan de trabajo (fases, un commit al terminar cada una)
+## Plan de trabajo (fases pendientes, un commit al terminar cada una)
 
-1. **Cálculos con tests**: arreglar tests dependientes de fecha (usar `Date` relativo), dejar `build`/`lint`/`test` limpios.
+1. ✅ **Cálculos con tests** — COMPLETADO (commit 1b9ac7b)
 2. **Diario**: añadir historial semanal y mensual con gráfico en `TodayScreen`.
 3. **Escaneo por foto**: conectar `withRetry` en `ScanScreen`, conectar edición de alimento escaneado, instalar `@vercel/node`, crear `.env.example`, añadir proxy `/api` en Vite.
 4. **Peso e IMC**: verificar que ya cubre todo (está hecho); ajustes mínimos si hiciera falta.

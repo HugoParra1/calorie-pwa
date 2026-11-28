@@ -1,10 +1,20 @@
 /** Today screen - daily dashboard with calorie progress and meals */
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../contexts/AppContext';
 import type { MealEntry, FoodItem } from '../types';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, subDays, startOfWeek, startOfMonth, eachDayOfInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import { getMealsByDateRange } from '../db';
 import {
   MealList,
   AddMealModal,
@@ -22,6 +32,60 @@ export function TodayScreen() {
 
   const dateLabel = format(parseISO(selectedDate), "EEEE d 'de' MMMM", { locale: es });
   const isToday = selectedDate === new Date().toISOString().split('T')[0];
+
+  /* Historial semanal / mensual */
+  const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
+  const [history, setHistory] = useState<{ date: string; calories: number; protein: number; carbs: number; fat: number }[]>(() => {
+    const byDate = new Map<string, { calories: number; protein: number; carbs: number; fat: number }>();
+    eachDayOfInterval({ start: startOfWeek(subDays(new Date(), 7)), end: new Date() }).forEach(d => {
+      byDate.set(d.toISOString().split('T')[0], { calories: 0, protein: 0, carbs: 0, fat: 0 });
+    });
+    return Array.from(byDate.entries()).map(([date, vals]) => ({ date, ...vals }));
+  });
+
+  const historyRange = useMemo(() => {
+    const now = new Date();
+    return viewMode === 'week'
+      ? { start: startOfWeek(subDays(now, 7)), end: now }
+      : { start: startOfMonth(subDays(now, 30)), end: now };
+  }, [viewMode]);
+
+  const chartData = useMemo(() => {
+    const map = new Map(history.map(h => [h.date, h]));
+    const days = eachDayOfInterval({ start: historyRange.start, end: historyRange.end });
+    return days.map(d => {
+      const key = d.toISOString().split('T')[0];
+      return map.get(key) || { date: key, calories: 0, protein: 0, carbs: 0, fat: 0 };
+    });
+  }, [history, historyRange]);
+
+  useEffect(() => {
+    const start = historyRange.start.toISOString().split('T')[0];
+    const end = historyRange.end.toISOString().split('T')[0];
+    (async () => {
+      const meals = await getMealsByDateRange(start, end);
+      const byDate = new Map<string, { calories: number; protein: number; carbs: number; fat: number }>();
+      eachDayOfInterval({ start: historyRange.start, end: historyRange.end }).forEach(d => {
+        byDate.set(d.toISOString().split('T')[0], { calories: 0, protein: 0, carbs: 0, fat: 0 });
+      });
+      meals.forEach(m => {
+        const cur = byDate.get(m.date) || { calories: 0, protein: 0, carbs: 0, fat: 0 };
+        const t = m.foods.reduce((acc, f) => ({
+          calories: acc.calories + f.calories,
+          protein: acc.protein + f.protein,
+          carbs: acc.carbs + f.carbs,
+          fat: acc.fat + f.fat,
+        }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+        byDate.set(m.date, {
+          calories: cur.calories + t.calories,
+          protein: cur.protein + t.protein,
+          carbs: cur.carbs + t.carbs,
+          fat: cur.fat + t.fat,
+        });
+      });
+      setHistory(Array.from(byDate.entries()).map(([date, vals]) => ({ date, ...vals })));
+    })();
+  }, [historyRange]);
 
   const caloriesConsumed = todaySummary?.calories || 0;
   const targetCalories = targets?.targetCalories || 0;
@@ -82,6 +146,56 @@ export function TodayScreen() {
       </header>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-24">
+        {/* Historial */}
+        <div className="card">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-medium">Historial de calorías</h3>
+            <div className="flex gap-2">
+              {(['week', 'month'] as const).map(mode => (
+                <button
+                  key={mode}
+                  onClick={() => setViewMode(mode)}
+                  className={`flex-1 py-2 rounded-xl text-sm font-medium transition-colors ${
+                    viewMode === mode
+                      ? 'bg-primary-500 text-white'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+                  }`}
+                >
+                  {mode === 'week' ? 'Semana' : 'Mes'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="card" style={{ height: 240 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={date => format(parseISO(date), 'd/MM', { locale: es })}
+                  tick={{ fontSize: 11, fill: '#6b7280' }}
+                  axisLine={{ stroke: '#e5e7eb' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: '#6b7280' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px' }}
+                  labelFormatter={date => format(parseISO(date as string), 'd MMM yyyy', { locale: es })}
+                  formatter={(value: unknown) => {
+                    const v = typeof value === 'number' ? value : Number(String(value || 0));
+                    return `${v.toFixed(0)} kcal`;
+                  }}
+                />
+                <Bar dataKey="calories" fill="#22c55e" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
         {/* Calorie Ring */}
         <div className="flex flex-col items-center space-y-4">
           <div className="relative w-48 h-48">
