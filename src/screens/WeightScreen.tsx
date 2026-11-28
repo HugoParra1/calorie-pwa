@@ -119,7 +119,7 @@ export function WeightScreen() {
   };
 
   return (
-    <div className="screen flex flex-col">
+    <div className="flex-1 flex flex-col min-h-0">
       <header className="screen-header">
         <h1 className="text-xl font-semibold">Peso e IMC</h1>
         <button onClick={() => setShowAddWeight(true)} className="btn-ghost p-2" aria-label="Añadir peso">

@@ -133,7 +133,7 @@ export function ScanScreen() {
   };
 
   return (
-    <div className="screen flex flex-col">
+    <div className="flex-1 flex flex-col min-h-0">
       <header className="screen-header">
         <h1 className="text-xl font-semibold">Escanear comida</h1>
         <div className="w-8"></div>

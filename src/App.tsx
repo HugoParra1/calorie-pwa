@@ -69,7 +69,13 @@ function AppContent() {
 
   return (
     <>
-      <div className="screen pb-20" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div
+        className="screen overflow-hidden"
+        style={{
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingBottom: 'calc(5rem + env(safe-area-inset-bottom))',
+        }}
+      >
         {screens[activeTab]}
       </div>
       <TabBar activeTab={activeTab} onTabChange={setActiveTab} />

@@ -124,7 +124,7 @@ export function TodayScreen() {
   };
 
   return (
-    <div className="flex flex-col">
+    <div className="flex-1 flex flex-col min-h-0">
       <header className="screen-header">
         <button
           onClick={() => handleDateChange(
