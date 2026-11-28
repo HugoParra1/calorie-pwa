@@ -14,8 +14,8 @@ Estado tras Fase 1 (commit 1b9ac7b). Stack respetado: React + Vite + TypeScript,
 | 2 | Compresión cliente ~1024 px | hecho | `src/utils/image.ts` |
 | 2 | Backend OpenRouter sin API key en cliente, modelo configurable por env | hecho | `api/analyze.ts` |
 | 2 | Validación zod de respuesta IA | hecho | `src/lib/ai-analysis.ts` |
-| 2 | Reintento con backoff | **parcial** | `withRetry` existe en `ai-analysis.ts` pero **no se usa** en `ScanScreen.tsx` |
-| 2 | Resultado editable: gramos recalcula kcal/macros, añadir/borrar alimentos | **parcial** | `EditFoodModal` existe; `handleEditFood` en `ScanScreen` solo hace `console.log` |
+| 2 | Reintento con backoff | **hecho** | `withRetry` conectado en `ScanScreen.tsx` |
+| 2 | Resultado editable: gramos recalcula kcal/macros, añadir/borrar alimentos | **hecho** | `EditScanFoodModal` en `ScanScreen.tsx` (edición en memoria) |
 | 2 | Guardado en diario con tipo, fecha, hora, miniatura | hecho | `src/screens/ScanScreen.tsx`, `src/db/index.ts` |
 | 2 | Entrada manual como alternativa | hecho | `ManualFoodEntry` en `src/components/MealComponents.tsx` |
 | 3 | Diario "Hoy": progreso kcal/macros, edición y borrado, navegación por días | hecho | `src/screens/TodayScreen.tsx` |
@@ -36,7 +36,7 @@ Estado tras Fase 1 (commit 1b9ac7b). Stack respetado: React + Vite + TypeScript,
 
 1. ✅ **Cálculos con tests** — COMPLETADO (commit 1b9ac7b)
 2. ✅ **Diario con historial semanal/mensual + gráfico** — COMPLETADO (commit d61acc0)
-3. **Escaneo por foto**: conectar `withRetry` en `ScanScreen`, conectar edición de alimento escaneado, instalar `@vercel/node`, crear `.env.example`, añadir proxy `/api` en Vite.
+3. ✅ **Escaneo por foto (retry, edición, backend)** — COMPLETADO (commit `d920ba1`)
 4. **Peso e IMC**: verificar que ya cubre todo (está hecho); ajustes mínimos si hiciera falta.
 5. **PWA y despliegue**: `sw.js` con caché de shell y offline, registro en `main.tsx`, `vercel.json`, README con pasos de despliegue (Vercel o Cloudflare Pages) y arranque local.
 

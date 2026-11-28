@@ -1,0 +1,13 @@
+{
+  "functions": {
+    "api/analyze.ts": {
+      "runtime": "@vercel/node",
+      "maxDuration": 10
+    }
+  },
+  "routes": [
+    { "src": "/api/analyze", "methods": ["POST"], "dest": "/api/analyze.ts" },
+    { "src": "/sw.js", "dest": "/sw.js" },
+    { "src": "/(.*)", "dest": "/index.html", "status": 200 }
+  ]
+}
