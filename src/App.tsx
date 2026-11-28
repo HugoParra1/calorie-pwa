@@ -6,9 +6,8 @@ import { ScanScreen } from './screens/ScanScreen';
 import { WeightScreen } from './screens/WeightScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 
-function TabBar() {
+function TabBar({ activeTab, onTabChange }: { activeTab: number; onTabChange: (id: number) => void }) {
   const { profile } = useApp();
-  const [activeTab, setActiveTab] = useState(0);
 
   const tabs = [
     { id: 0, label: 'Hoy', icon: '🏠' },
@@ -25,7 +24,7 @@ function TabBar() {
         {tabs.map(tab => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => onTabChange(tab.id)}
             className={`flex flex-col items-center py-2 px-1 transition-colors ${
               activeTab === tab.id
                 ? 'text-primary-600 dark:text-primary-400'
@@ -44,7 +43,7 @@ function TabBar() {
 
 function AppContent() {
   const { profile, isLoading } = useApp();
-  const [activeTab] = useState(0);
+  const [activeTab, setActiveTab] = useState(0);
 
   if (isLoading) {
     return (
@@ -73,7 +72,7 @@ function AppContent() {
       <div className="screen pb-20" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         {screens[activeTab]}
       </div>
-      <TabBar />
+      <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
     </>
   );
 }
