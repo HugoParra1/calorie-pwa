@@ -7,6 +7,7 @@
   "routes": [
     { "src": "/api/analyze", "methods": ["POST"], "dest": "/api/analyze.ts" },
     { "src": "/sw.js", "dest": "/sw.js" },
+    { "src": "/.*\\.(js|css|png|jpg|jpeg|gif|svg|ico|webmanifest|json|woff|woff2|txt)$", "status": 200 },
     { "src": "/(.*)", "dest": "/index.html", "status": 200 }
   ]
 }
