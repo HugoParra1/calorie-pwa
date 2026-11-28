@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/analyze.ts": {
-      "runtime": "@vercel/node",
+      "runtime": "nodejs@20.x",
       "maxDuration": 10
     }
   },
